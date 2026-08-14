@@ -6,32 +6,53 @@ import '../data/app_database.dart';
 import '../l10n/app_localizations.dart';
 import 'detail_page.dart';
 
-/// Trang chính của app - hiển thị danh sách cầu thủ và form thêm mới
+/// Trang chính của app, hiển thị danh sách cầu thủ và form thêm mới.
+///
+/// Trang này xử lý toàn bộ logic chính bao gồm:
+/// - Khởi tạo database khi mở app
+/// - Hiển thị hướng dẫn lần đầu dùng app (dùng EncryptedSharedPreferences)
+/// - Form nhập liệu để thêm cầu thủ mới
+/// - ListView hiển thị danh sách
+/// - Layout tự động thích nghi theo kích thước màn hình (phone/tablet)
 class HomePage extends StatefulWidget {
-  /// Callback để đổi ngôn ngữ app từ parent widget
+  /// Callback để đổi ngôn ngữ toàn bộ app từ menu ActionBar.
+  ///
+  /// [onLocaleChange] nhận vào [Locale] mới và cập nhật lên MyApp.
   final void Function(Locale) onLocaleChange;
 
+  /// Tạo HomePage với callback đổi ngôn ngữ bắt buộc
   const HomePage({super.key, required this.onLocaleChange});
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
+/// State của [HomePage], quản lý toàn bộ dữ liệu và UI của trang chính
 class _HomePageState extends State<HomePage> {
-  // Database và DAO
+  /// Instance database Floor, null khi chưa khởi tạo xong
   AppDatabase? _database;
+
+  /// DAO để thực hiện các thao tác CRUD với bảng soccer_player
   late final SoccerPlayerDao _playerDao;
 
-  // Danh sách cầu thủ hiện tại trên UI
+  /// Danh sách cầu thủ đang hiển thị trên ListView
   List<SoccerPlayer> _players = [];
 
-  // Controllers cho form nhập liệu
+  /// Controller cho ô nhập tên cầu thủ
   final _nameController = TextEditingController();
+
+  /// Controller cho ô nhập vị trí thi đấu
   final _positionController = TextEditingController();
+
+  /// Controller cho ô nhập số áo
   final _jerseyController = TextEditingController();
+
+  /// Controller cho ô nhập quốc tịch
   final _nationalityController = TextEditingController();
 
-  // Cầu thủ đang được chọn (dùng cho tablet layout)
+  /// Cầu thủ đang được chọn, dùng để hiển thị detail panel trên tablet.
+  ///
+  /// Null khi chưa có cầu thủ nào được chọn (hiển thị icon placeholder).
   SoccerPlayer? _selectedPlayer;
 
   @override
@@ -41,7 +62,10 @@ class _HomePageState extends State<HomePage> {
     _checkAndShowInstructions();
   }
 
-  /// Khởi tạo database, load dữ liệu cũ nếu có
+  /// Khởi tạo database Floor và load dữ liệu ban đầu.
+  ///
+  /// Gọi [_loadPlayers] sau khi database sẵn sàng để hiển thị
+  /// các cầu thủ đã được lưu từ lần trước.
   Future<void> _initDatabase() async {
     final database = await $FloorAppDatabase
         .databaseBuilder('soccer_player_app.db')
@@ -53,7 +77,9 @@ class _HomePageState extends State<HomePage> {
     _loadPlayers();
   }
 
-  /// Load tất cả cầu thủ từ database vào list
+  /// Load tất cả cầu thủ từ database và cập nhật lên UI.
+  ///
+  /// Gọi sau mỗi lần thêm, xóa, hoặc cập nhật cầu thủ để refresh list.
   Future<void> _loadPlayers() async {
     final players = await _playerDao.findAllPlayers();
     setState(() {
@@ -61,32 +87,36 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Kiểm tra xem user đã xem hướng dẫn chưa
-  /// Dùng EncryptedSharedPreferences để lưu trạng thái
+  /// Kiểm tra xem user đã xem hướng dẫn lần đầu chưa.
+  ///
+  /// Dùng [EncryptedSharedPreferences] để lưu trạng thái đã xem.
+  /// Nếu chưa xem thì gọi [_showInstructionsDialog] để hiện dialog.
   Future<void> _checkAndShowInstructions() async {
     final prefs = EncryptedSharedPreferences();
     final seen = await prefs.getString('instructions_seen');
     if (seen != 'yes') {
-      // Đợi widget build xong rồi mới show dialog
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _showInstructionsDialog();
       });
     }
   }
 
-  /// Hiện dialog hướng dẫn sử dụng app
+  /// Hiển thị AlertDialog hướng dẫn sử dụng app.
+  ///
+  /// Dialog này chỉ hiện một lần khi user mở app lần đầu tiên.
+  /// Sau khi nhấn "Got it", trạng thái được lưu vào EncryptedSharedPreferences
+  /// và sẽ không hiện lại nữa.
   Future<void> _showInstructionsDialog() async {
     final loc = AppLocalizations.of(context);
     await showDialog(
       context: context,
-      barrierDismissible: false, // bắt buộc phải nhấn Got it mới đóng
+      barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: Text(loc.translate('instructionsTitle')),
         content: Text(loc.translate('instructions')),
         actions: [
           TextButton(
             onPressed: () async {
-              // Lưu lại là đã xem rồi
               final prefs = EncryptedSharedPreferences();
               await prefs.setString('instructions_seen', 'yes');
               if (ctx.mounted) Navigator.of(ctx).pop();
@@ -98,14 +128,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Thêm cầu thủ mới vào database và refresh list
+  /// Thêm cầu thủ mới vào database từ dữ liệu nhập trong form.
+  ///
+  /// Validate tên không được để trống trước khi lưu.
+  /// Sau khi thêm thành công: clear form, refresh list, hiện Snackbar.
   Future<void> _addPlayer() async {
     final loc = AppLocalizations.of(context);
-
-    // Validate - không để trống tên
     if (_nameController.text.trim().isEmpty) return;
 
-    // Parse số áo, nếu gõ lung tung thì để 0
     final jerseyNum = int.tryParse(_jerseyController.text.trim()) ?? 0;
 
     final newPlayer = SoccerPlayer(
@@ -118,13 +148,11 @@ class _HomePageState extends State<HomePage> {
     await _playerDao.insertPlayer(newPlayer);
     await _loadPlayers();
 
-    // Clear form sau khi thêm
     _nameController.clear();
     _positionController.clear();
     _jerseyController.clear();
     _nationalityController.clear();
 
-    // Báo thêm thành công bằng Snackbar
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(loc.translate('playerAdded'))),
@@ -132,11 +160,16 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Xóa cầu thủ khỏi database sau khi user xác nhận
+  /// Xóa một cầu thủ khỏi database sau khi user xác nhận qua AlertDialog.
+  ///
+  /// Hiện [AlertDialog] xác nhận trước khi thực sự xóa.
+  /// Nếu đang xem cầu thủ đó trên tablet panel thì clear selection.
+  /// Sau khi xóa: refresh list, hiện Snackbar thông báo.
+  ///
+  /// [player] là cầu thủ cần xóa.
   Future<void> _deletePlayer(SoccerPlayer player) async {
     final loc = AppLocalizations.of(context);
 
-    // Hiện AlertDialog xác nhận trước khi xóa
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -161,7 +194,6 @@ class _HomePageState extends State<HomePage> {
     if (confirm == true) {
       await _playerDao.deletePlayer(player);
       setState(() {
-        // Nếu đang xem player này trên tablet thì clear selection
         if (_selectedPlayer?.id == player.id) {
           _selectedPlayer = null;
         }
@@ -176,7 +208,13 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Cập nhật thông tin cầu thủ trong database
+  /// Cập nhật thông tin cầu thủ trong database.
+  ///
+  /// Gọi từ [DetailPage] sau khi user chỉnh sửa và nhấn Save.
+  /// Refresh list và cập nhật [_selectedPlayer] nếu đang ở tablet mode.
+  /// Hiện Snackbar sau khi cập nhật thành công.
+  ///
+  /// [updatedPlayer] là object chứa thông tin mới, phải có id.
   Future<void> _updatePlayer(SoccerPlayer updatedPlayer) async {
     final loc = AppLocalizations.of(context);
     await _playerDao.updatePlayer(updatedPlayer);
@@ -192,7 +230,10 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Build phần form nhập liệu thêm cầu thủ
+  /// Build widget form nhập liệu để thêm cầu thủ mới.
+  ///
+  /// Gồm 4 TextField: tên, vị trí, số áo, quốc tịch và nút Add.
+  /// [loc] là object dịch thuật để lấy label text.
   Widget _buildAddForm(AppLocalizations loc) {
     return Card(
       margin: const EdgeInsets.all(8),
@@ -254,7 +295,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Build danh sách cầu thủ (ListView)
+  /// Build ListView hiển thị danh sách tất cả cầu thủ.
+  ///
+  /// Hiển thị thông báo nếu list trống.
+  /// Mỗi item có: avatar số áo, tên, vị trí và quốc tịch.
+  /// Tap vào item: phone → navigate sang [DetailPage], tablet → cập nhật panel.
+  ///
+  /// [loc] là object dịch thuật.
   Widget _buildPlayerList(AppLocalizations loc) {
     if (_players.isEmpty) {
       return Center(child: Text(loc.translate('noPlayers')));
@@ -281,20 +328,18 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-            title: Text(player.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(player.name,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text('${player.position} • ${player.nationality}'),
             onTap: () {
               final size = MediaQuery.of(context).size;
-              // Kiểm tra có phải tablet/landscape không - theo Week 9
               final isTablet = size.width > size.height && size.width > 720;
 
               if (isTablet) {
-                // Tablet: hiện detail ngay bên phải
                 setState(() {
                   _selectedPlayer = player;
                 });
               } else {
-                // Phone: navigate sang trang mới
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => DetailPage(
@@ -312,7 +357,12 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Build trang detail cho tablet (hiển thị bên phải ListView)
+  /// Build panel chi tiết bên phải dành riêng cho tablet layout.
+  ///
+  /// Hiện icon placeholder khi [_selectedPlayer] là null.
+  /// Hiện [DetailPage] embedded khi đã chọn một cầu thủ.
+  ///
+  /// [loc] là object dịch thuật.
   Widget _buildDetailPanel(AppLocalizations loc) {
     if (_selectedPlayer == null) {
       return const Center(
@@ -335,13 +385,19 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Reactive layout - tự động chọn layout dựa vào kích thước màn hình
+  /// Build layout thích nghi theo kích thước màn hình.
+  ///
+  /// Tablet/landscape (width > 720px): dùng Row với list bên trái
+  /// và detail panel bên phải (Master-Detail pattern từ Week 9).
+  ///
+  /// Phone/portrait: dùng Column với form ở trên, list ở dưới.
+  ///
+  /// [loc] là object dịch thuật.
   Widget _reactiveLayout(AppLocalizations loc) {
     final size = MediaQuery.of(context).size;
     final isTablet = size.width > size.height && size.width > 720;
 
     if (isTablet) {
-      // Tablet layout: list bên trái, detail bên phải
       return Row(
         children: [
           Expanded(
@@ -361,7 +417,6 @@ class _HomePageState extends State<HomePage> {
         ],
       );
     } else {
-      // Phone layout: list + form theo chiều dọc
       return Column(
         children: [
           _buildAddForm(loc),
@@ -381,7 +436,6 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.blue.shade700,
         foregroundColor: Colors.white,
         actions: [
-          // Menu đổi ngôn ngữ
           PopupMenuButton<String>(
             icon: const Icon(Icons.language),
             tooltip: loc.translate('language'),
@@ -402,7 +456,6 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       body: _database == null
-          // Còn đang load database thì hiện loading
           ? const Center(child: CircularProgressIndicator())
           : _reactiveLayout(loc),
     );
@@ -410,7 +463,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
-    // Nhớ dispose controllers để tránh memory leak
+    // Dispose tất cả controllers để tránh memory leak
     _nameController.dispose();
     _positionController.dispose();
     _jerseyController.dispose();

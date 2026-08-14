@@ -3,24 +3,32 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/home_page.dart';
 
+/// Điểm khởi chạy của app
 void main() {
   runApp(const MyApp());
 }
 
-/// Root widget của app
-/// Phải dùng StatefulWidget để có thể đổi ngôn ngữ khi user chọn
+/// Root widget của toàn bộ app.
+///
+/// Dùng StatefulWidget để có thể thay đổi ngôn ngữ khi user chọn
+/// mà không cần rebuild lại từ đầu.
 class MyApp extends StatefulWidget {
+  /// Tạo MyApp widget
   const MyApp({super.key});
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
+/// State của [MyApp], quản lý ngôn ngữ hiện tại của app
 class _MyAppState extends State<MyApp> {
-  // Ngôn ngữ mặc định là English
+  /// Ngôn ngữ hiện tại, mặc định là tiếng Anh
   Locale _locale = const Locale('en');
 
-  /// Đổi ngôn ngữ của toàn bộ app
+  /// Đổi ngôn ngữ cho toàn bộ app.
+  ///
+  /// Được gọi từ [HomePage] khi user chọn ngôn ngữ khác từ menu.
+  /// [newLocale] là ngôn ngữ mới muốn chuyển sang.
   void _changeLocale(Locale newLocale) {
     setState(() {
       _locale = newLocale;
