@@ -3,32 +3,30 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/home_page.dart';
 
-/// Điểm khởi chạy của app
+/// Entry point of the app
 void main() {
   runApp(const MyApp());
 }
 
-/// Root widget của toàn bộ app.
+/// Root widget of the app.
 ///
-/// Dùng StatefulWidget để có thể thay đổi ngôn ngữ khi user chọn
-/// mà không cần rebuild lại từ đầu.
+/// Using StatefulWidget here so we can switch the language at runtime
+/// without needing to restart the whole app.
 class MyApp extends StatefulWidget {
-  /// Tạo MyApp widget
+  /// Creates the MyApp widget
   const MyApp({super.key});
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
-/// State của [MyApp], quản lý ngôn ngữ hiện tại của app
+/// State for [MyApp], keeps track of the current locale
 class _MyAppState extends State<MyApp> {
-  /// Ngôn ngữ hiện tại, mặc định là tiếng Anh
+  /// Default language is English
   Locale _locale = const Locale('en');
 
-  /// Đổi ngôn ngữ cho toàn bộ app.
-  ///
-  /// Được gọi từ [HomePage] khi user chọn ngôn ngữ khác từ menu.
-  /// [newLocale] là ngôn ngữ mới muốn chuyển sang.
+  /// Called from [HomePage] when the user picks a different language from the menu.
+  /// [newLocale] is the locale the user selected.
   void _changeLocale(Locale newLocale) {
     setState(() {
       _locale = newLocale;
@@ -41,11 +39,11 @@ class _MyAppState extends State<MyApp> {
       title: 'Soccer Player Manager',
       debugShowCheckedModeBanner: false,
 
-      // Cài đặt localization theo Week 10
+      // Localization setup - supports English and French
       locale: _locale,
       supportedLocales: const [
-        Locale('en'), // English
-        Locale('fr'), // French
+        Locale('en'),
+        Locale('fr'),
       ],
       localizationsDelegates: const [
         AppLocalizations.delegate,

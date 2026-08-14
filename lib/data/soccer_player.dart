@@ -1,42 +1,34 @@
 import 'package:floor/floor.dart';
 
-/// Đại diện cho một cầu thủ bóng đá trong database.
+/// Represents a soccer player stored in the database.
 ///
-/// Class này được Floor map thành bảng `soccer_player` trong SQLite.
-/// Mỗi instance là một hàng trong bảng đó.
+/// Floor maps this class to the 'soccer_player' table in SQLite.
+/// Each instance of this class is one row in that table.
 @Entity(tableName: 'soccer_player')
 class SoccerPlayer {
-  /// ID tự động tăng, là khóa chính của bảng.
+  /// Auto-generated primary key.
   ///
-  /// Sẽ là `null` khi chưa lưu vào database, sau khi insert
-  /// thì Floor sẽ tự gán giá trị.
+  /// This will be null before the player is saved to the database.
+  /// Floor assigns the value automatically after inserting.
   @PrimaryKey(autoGenerate: true)
   final int? id;
 
-  /// Tên đầy đủ của cầu thủ.
-  ///
-  /// Ví dụ: "Cristiano Ronaldo", "Lionel Messi"
+  /// Full name of the player (e.g. "Cristiano Ronaldo")
   final String name;
 
-  /// Vị trí thi đấu trên sân.
-  ///
-  /// Ví dụ: "Forward", "Midfielder", "Defender", "Goalkeeper"
+  /// Playing position on the field (e.g. "Forward", "Midfielder", "Defender", "Goalkeeper")
   final String position;
 
-  /// Số áo thi đấu của cầu thủ.
-  ///
-  /// Thường là số từ 1 đến 99.
+  /// Jersey number worn during matches, usually 1-99
   final int jerseyNumber;
 
-  /// Quốc tịch của cầu thủ.
-  ///
-  /// Ví dụ: "Portugal", "Argentina", "Brazil"
+  /// Country the player represents (e.g. "Portugal", "Brazil")
   final String nationality;
 
-  /// Tạo một instance SoccerPlayer mới.
+  /// Creates a new SoccerPlayer instance.
   ///
-  /// [id] không bắt buộc (null nếu chưa lưu vào DB).
-  /// Các trường còn lại đều bắt buộc phải có.
+  /// [id] is optional - leave it null when creating a new player to insert.
+  /// All other fields are required.
   SoccerPlayer({
     this.id,
     required this.name,

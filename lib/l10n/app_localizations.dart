@@ -2,45 +2,44 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Quản lý việc load và truy cập các chuỗi đã được dịch theo ngôn ngữ.
+/// Handles loading and accessing translated strings based on the current language.
 ///
-/// Class này load file JSON từ `assets/translations/` tương ứng với
-/// ngôn ngữ hiện tại, rồi cung cấp method [translate] để lấy chuỗi đã dịch.
+/// This class loads a JSON file from 'assets/translations/' that matches the
+/// current locale, then provides [translate] to look up any string by key.
 ///
-/// Cách dùng trong widget:
+/// Usage in a widget:
 /// ```dart
 /// final loc = AppLocalizations.of(context);
 /// Text(loc.translate('appTitle'));
 /// ```
 class AppLocalizations {
-  /// Locale hiện tại của app
+  /// The current locale of the app
   final Locale locale;
 
-  /// Tạo instance với locale chỉ định
+  /// Creates an instance for the given locale
   AppLocalizations(this.locale);
 
-  /// Lấy instance [AppLocalizations] từ BuildContext hiện tại.
+  /// Gets the [AppLocalizations] instance from the current BuildContext.
   ///
-  /// Gọi trong widget build để lấy object dịch thuật.
-  /// Sẽ throw exception nếu [AppLocalizations.delegate] chưa được đăng ký.
+  /// Call this inside a widget's build method to get the translation object.
+  /// Throws if [AppLocalizations.delegate] hasn't been registered in MaterialApp.
   static AppLocalizations of(BuildContext context) {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  /// Delegate cần đăng ký vào [MaterialApp.localizationsDelegates].
+  /// The delegate that needs to be added to [MaterialApp.localizationsDelegates].
   ///
-  /// Flutter dùng delegate này để biết khi nào load lại bản dịch.
+  /// Flutter uses this to know when to reload translations.
   static const LocalizationsDelegate<AppLocalizations> delegate =
       _AppLocalizationsDelegate();
 
-  /// Map lưu tất cả chuỗi đã dịch, key là tên chuỗi, value là bản dịch
+  /// Stores all translated strings - key is the string name, value is the translation
   Map<String, String> _localizedStrings = {};
 
-  /// Load file JSON dịch thuật từ assets theo locale hiện tại.
+  /// Loads the JSON translation file for the current locale from assets.
   ///
-  /// Gọi bởi [_AppLocalizationsDelegate.load] khi app khởi động
-  /// hoặc khi ngôn ngữ thay đổi.
-  /// Trả về `true` khi load thành công.
+  /// Called by [_AppLocalizationsDelegate.load] when the app starts or
+  /// when the language changes. Returns true when done.
   Future<bool> load() async {
     final jsonString = await rootBundle
         .loadString('assets/translations/${locale.languageCode}.json');
@@ -53,33 +52,30 @@ class AppLocalizations {
     return true;
   }
 
-  /// Lấy chuỗi đã dịch theo [key].
+  /// Looks up a translated string by [key].
   ///
-  /// Nếu [key] không tồn tại trong file JSON, trả về chính [key] đó
-  /// để dễ debug khi quên thêm translation.
+  /// If the key doesn't exist in the JSON file, it just returns the key itself
+  /// so it's easy to spot missing translations during development.
   String translate(String key) {
     return _localizedStrings[key] ?? key;
   }
 }
 
-/// Delegate để Flutter biết cách tạo và reload [AppLocalizations].
+/// Delegate that tells Flutter how to create and reload [AppLocalizations].
 ///
-/// Class này implement [LocalizationsDelegate] theo đúng pattern
-/// của Flutter localization.
+/// Implements [LocalizationsDelegate] following the standard Flutter i18n pattern.
 class _AppLocalizationsDelegate
     extends LocalizationsDelegate<AppLocalizations> {
-  /// Constructor constant để tối ưu performance
+  /// Constant constructor for performance
   const _AppLocalizationsDelegate();
 
-  /// App này chỉ hỗ trợ tiếng Anh ('en') và tiếng Pháp ('fr').
-  ///
-  /// [locale] là ngôn ngữ cần kiểm tra có hỗ trợ không.
+  /// Only English and French are supported right now.
   @override
   bool isSupported(Locale locale) {
     return ['en', 'fr'].contains(locale.languageCode);
   }
 
-  /// Load và trả về instance [AppLocalizations] cho [locale] chỉ định.
+  /// Creates and loads [AppLocalizations] for the given [locale].
   @override
   Future<AppLocalizations> load(Locale locale) async {
     final localizations = AppLocalizations(locale);
@@ -87,7 +83,7 @@ class _AppLocalizationsDelegate
     return localizations;
   }
 
-  /// Không cần reload vì nội dung file JSON không thay đổi khi app đang chạy.
+  /// No need to reload since the JSON files don't change while the app is running.
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
